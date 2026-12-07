@@ -10,8 +10,15 @@ ARG GROUP_ID=1000
 ENV ANDROID_HOME=/opt/android-sdk
 ENV PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/34.0.0:/opt/gradle-9.8.1/bin"
 
+# Offline-friendly: skip opencode's startup update check (opencode.ai) and the
+# models.dev fetch, which each stall ~10s per start when there is no internet.
+# The magic-context plugin's own update checker is disabled via auto_update:
+# false in its user-level config (~/.config/cortexkit/magic-context.jsonc).
+ENV OPENCODE_DISABLE_AUTOUPDATE=1
+ENV OPENCODE_DISABLE_MODELS_FETCH=1
+
 RUN apk add --no-cache git nodejs npm go bash python3 openssh-client openjdk17 unzip curl make gcompat libgcc chromium \
-  && npm install -g @cortexkit/magic-context@0.49.50 @mermaid-js/mermaid-cli
+  && npm install -g @cortexkit/magic-context@0.49.50 @mermaid-js/mermaid-cli@12.2.0
 
 RUN mkdir -p /workspace \
     /home/user/.config/opencode \

@@ -2,6 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/cortexkit/magic-context/master/assets/magic-context.schema.json",
   "execute_threshold_percentage": 80,
   "history_budget_percentage": 0.20,
+  "auto_update": false,
   "dreamer": {
     "inject_docs": true,
     "disable": false
