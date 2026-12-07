@@ -27,8 +27,8 @@
             }
           }
         },
-        "Qwen3.8-gsq-rco": {
-          "name": "Qwen3.8-gsq-rco",
+        "Qwen3.8": {
+          "name": "Qwen3.8",
           "limit": {
             "context": 98304,
             "output": 8192
