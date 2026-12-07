@@ -57,6 +57,19 @@
     }
   },
   "model": "llama/Qwen4",
+  "update": "disable",
+  "policies": [
+    {
+      "action": "provider.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "provider.use",
+      "resource": "llama",
+      "effect": "allow"
+    }
+  ],
   "permissions": [
     {
       "action": "external_directory",
