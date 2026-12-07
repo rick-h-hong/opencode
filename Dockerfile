@@ -20,6 +20,12 @@ ENV OPENCODE_DISABLE_MODELS_FETCH=1
 RUN apk add --no-cache git nodejs npm go bash python3 openssh-client openjdk17 unzip curl make gcompat libgcc chromium \
   && npm install -g @cortexkit/magic-context@0.49.50 @mermaid-js/mermaid-cli@12.2.0
 
+# Vendor the opencode plugin into the image: opencode loads it from a local
+# path (see "plugins" in opencode.json) instead of npm-installing it into a
+# fresh ~/.cache/opencode/npm/<pkg>@<ver>/<epoch-ms>/ dir on every start,
+# which requires network access and stalls/fails when offline.
+RUN npm install --prefix /opt/opencode-plugins @cortexkit/opencode-magic-context@0.49.50
+
 RUN mkdir -p /workspace \
     /home/user/.config/opencode \
     /home/user/.local/share/opencode \

@@ -78,7 +78,7 @@
     }
   ],
   "plugins": [
-    "@cortexkit/opencode-magic-context@0.49.50"
+    "/opt/opencode-plugins/node_modules/@cortexkit/opencode-magic-context"
   ],
   "experimental": {
     "todo": true
