@@ -23,6 +23,8 @@ or simply `make build` (override the image name with `make build IMAGE=...`; `ma
 
 Rebuild when switching the user that runs the image (or after `Dockerfile`/`opencode.json`/`cli.json`/`.cortexkit/magic-context.jsonc` changes).
 
+The image is offline-friendly: opencode's update check and models.dev fetch are disabled (`OPENCODE_DISABLE_AUTOUPDATE=1` / `OPENCODE_DISABLE_MODELS_FETCH=1`), the magic-context plugin is vendored into the image, and its self-update is off — so container start needs no internet.
+
 The image is based on `ghcr.io/anomalyco/opencode:2.2.6` and adds:
 
 - `git`, `nodejs`, `npm`, `go`, `bash`, `openssh-client`, `python3`, `openjdk17`, `unzip`, `curl`, `make`, `chromium`
@@ -86,7 +88,19 @@ The script pre-checks that the image exists and the LLM server is reachable (via
 
 Provider policies allow only `llama` and `strata` (all other providers are denied), update checks are disabled (`update: "disable"`), sharing is off (`share: "disabled"`), and native compaction is on with a 60k buffer (`compaction: { auto: true, buffer: 60548 }`). All external-directory access is allowed without prompts (`permissions`: `external_directory` → `allow`) and the todo tool is enabled (`experimental.todo: true`).
 
-To use different models, load them into your server first and edit the provider block in `opencode.json`, then rebuild.
+To use different models, load them into your server first and edit the provider block in `opencode.json`, then rebuild. `oc models` lists the configured models; their keys must match the IDs your server actually serves — check via its `/v1/models` endpoint (e.g. `curl http://localhost:11434/v1/models -H "Authorization: Bearer $STRATA_API_KEY"`).
+
+The `llama` provider needs no key. For `strata`, put the key in a `.env` file at the workspace root — `oc` forwards it into the container at start (the file is gitignored and never baked into the image):
+
+```sh
+echo "STRATA_API_KEY=<your key>" > .env
+```
+
+Strata generates its API key on first start and keeps it in its data volume; if you run Strata via docker-compose, print the key with:
+
+```sh
+docker exec strata strata launch --show-key --preset docker
+```
 
 `cli.json` holds the TUI/CLI settings (theme, keybinds, Mini transcript options, ...). Here it only sets `mini.splash: "hide"` so the entry/exit splash banners are not written to scrollback; all other TUI settings keep their defaults.
 
@@ -130,6 +144,13 @@ For access from anywhere, put the host and the phone on the same tailnet (free p
 4. **App**: add the connection with server `http://oc-host.<tailnet>.ts.net:4096`, username `opencode`, and the password from your file.
 
 Sanity check before connecting: `curl http://oc-host.<tailnet>.ts.net:4096` from the phone should return `401` (auth required), not "connection refused".
+
+## Troubleshooting
+
+- **`oc: cannot reach the LLM server at http://host.docker.internal:11434`** — the server isn't running or isn't reachable at that address. Start it and retry. Note the providers in `opencode.json` are pinned to `host.docker.internal:11434`; to use a different host/port, edit both `baseURL` values and rebuild (`OC_LLM_URL` only changes what the pre-check probes).
+- **401 / unauthorized from strata** — `STRATA_API_KEY` is missing or wrong. Put it in the workspace `.env` (see [Configuration](#configuration)) and run `oc` again.
+- **Model not found** — the model ID in `opencode.json` isn't served by your server under that exact name. List what the server offers (its `/v1/models` endpoint), then load the model or edit the provider block and rebuild.
+- **First build is slow** — `make build` downloads the Android SDK, Gradle, and npm packages; later builds are cached.
 
 ## magic-context
 
