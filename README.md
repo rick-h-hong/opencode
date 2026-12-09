@@ -1,13 +1,13 @@
 # opencode-container
 
-Containerised [opencode](https://opencode.ai) that works against a local [llama.cpp](https://github.com/ggml-org/llama.cpp) server.
+Containerised [opencode](https://opencode.ai) that works against a local OpenAI-compatible LLM server — [llama.cpp](https://github.com/ggml-org/llama.cpp) or strata.
 
 Includes the [`@cortexkit/magic-context`](https://www.npmjs.com/package/@cortexkit/magic-context) CLI (`magic-context`) for setup, doctor, and migration across OpenCode and Pi, plus the [`@cortexkit/opencode-magic-context`](https://www.npmjs.com/package/@cortexkit/opencode-magic-context) plugin, which is enabled in the baked-in `opencode.json` so sessions get unbounded context inside the container.
 
 ## Requirements
 
 - Docker (with `host.docker.internal` available, e.g. Linux with `--host-gateway` or Docker Desktop)
-- llama-server (llama.cpp) running on the host, listening on port 11434
+- an OpenAI-compatible LLM server running on the host, listening on port 11434 (llama.cpp's llama-server, or strata)
 
 ## Build
 
@@ -31,13 +31,13 @@ The image is based on `ghcr.io/anomalyco/opencode:2.2.6` and adds:
 - `chromium`, headless-capable (e.g. `chromium --headless=new --no-sandbox --dump-dom https://example.com`)
 - Home dir `/home/user` (owned by the build user's uid/gid — the container runs as your host user)
 - Global install of `@cortexkit/magic-context@0.49.50`
-- `opencode.json` baked in at `/home/user/.config/opencode/opencode.json`, pointing at `http://host.docker.internal:11434/v1` with the magic-context plugin enabled
+- `opencode.json` baked in at `/home/user/.config/opencode/opencode.json`, pointing at `http://host.docker.internal:11434/v1`, with the magic-context plugin vendored into the image and loaded from its local path (no npm install at start)
 - `cli.json` baked in at `/home/user/.config/opencode/cli.json` (TUI/CLI settings, schema `https://opencode.ai/v2/cli.json`), disabling the Mini TUI splash banners (`mini.splash: "hide"`)
-- magic-context historian config baked in at `/home/user/.config/cortexkit/magic-context.jsonc` (points the historian at `llama/Qwen3.5`, see [magic-context](#magic-context))
+- magic-context config baked in at `/home/user/.config/cortexkit/magic-context.jsonc` (self-update off, dreamer doc injection; see [magic-context](#magic-context))
 
 ## Usage
 
-The `oc` helper script runs opencode inside the container against your local llama-server.
+The `oc` helper script runs opencode inside the container against your local LLM server (llama.cpp or strata).
 
 To make it available system-wide, create a symlink:
 
@@ -51,7 +51,7 @@ Examples:
 ./oc ~/code/myproject                          # interactive TUI in a project
 ./oc run "fix the failing test"                # one-shot run in the current dir
 ./oc models                                    # list models
-./oc -m llama/Qwen3.8-gsq-rco                  # override the model
+./oc -m llama/Qwen3.8                          # override the model
 ./oc serve ~/code/myproject                    # start the remote server (see below)
 ./oc stop                                      # stop the remote server
 ```
@@ -61,7 +61,7 @@ Environment overrides:
 | Variable            | Default                                        | Purpose                         |
 | ------------------- | ---------------------------------------------- | ------------------------------- |
 | `OC_IMAGE`          | `oc-local`                                     | image to use                    |
-| `OC_LLM_URL`        | `http://host.docker.internal:11434`            | llama-server base URL           |
+| `OC_LLM_URL`        | `http://host.docker.internal:11434`            | LLM server base URL (llama.cpp, strata) |
 | `OC_CONTAINER_HOME` | `/home/user`                                   | home dir for state mounts       |
 | `OC_GIT_NAME`       | host `git config user.name`                    | git commit name in the container |
 | `OC_GIT_EMAIL`      | host `git config user.email`                   | git commit email in the container |
@@ -71,16 +71,22 @@ Environment overrides:
 | `OC_SERVER_PASSWORD_FILE`| _(unset)_                                 | file (chmod 600) holding the password; kept out of env |
 | `OC_SERVER_PORT`    | `4096`                                         | published port for `oc serve`   |
 | `OC_LAN_IP`         | `0.0.0.0`                                      | host interface the server port binds to |
+| `STRATA_API_KEY`    | _(from workspace `.env`)_                      | API key for the strata provider |
 
 `OC_OLLAMA_URL` is still accepted as a fallback for `OC_LLM_URL`.
 
-The script pre-checks that the image exists and llama-server is reachable before starting, and mounts opencode session state (`~/.local/share/opencode`), magic-context state (the workspace's `.cortexkit` → container `~/.local/share/cortexkit`), and Android keystores (`~/.local/share/android` → `~/.android`) — all pre-created on first run so a bind mount isn't root-owned — plus `~/.ssh` (if present) and `/etc/passwd`, so sessions, memory, and private git repos keep working. `OC_NO_STATE=1` skips all of the optional mounts. Git identity (committing) comes from the host's `git config user.name`/`user.email`, passed in as `GIT_*` env vars. For git over SSH, the script assembles a `GIT_SSH_COMMAND` that points at the mounted keys with explicit `IdentityFile`/`UserKnownHostsFile` paths (ssh would otherwise look under the host home from `/etc/passwd`, which is not mounted). The host's `~/.config/opencode` is deliberately **not** mounted — the image's baked-in `opencode.json` targets `host.docker.internal` instead.
+The script pre-checks that the image exists and the LLM server is reachable (via `/health`, which both llama.cpp and strata serve) before starting, and mounts opencode session state (`~/.local/share/opencode`), magic-context state (the workspace's `.cortexkit` → container `~/.local/share/cortexkit`), and Android keystores (`~/.local/share/android` → `~/.android`) — all pre-created on first run so a bind mount isn't root-owned — plus `~/.ssh` (if present) and `/etc/passwd`, so sessions, memory, and private git repos keep working. `OC_NO_STATE=1` skips all of the optional mounts. Git identity (committing) comes from the host's `git config user.name`/`user.email`, passed in as `GIT_*` env vars. For git over SSH, the script assembles a `GIT_SSH_COMMAND` that points at the mounted keys with explicit `IdentityFile`/`UserKnownHostsFile` paths (ssh would otherwise look under the host home from `/etc/passwd`, which is not mounted). The host's `~/.config/opencode` is deliberately **not** mounted — the image's baked-in `opencode.json` targets `host.docker.internal` instead. If the workspace has a `.env` file (gitignored), `oc` forwards it into the container with `docker --env-file` — that is where `STRATA_API_KEY` lives, never baked into the image; an exported `STRATA_API_KEY` in your shell takes precedence.
 
 ## Configuration
 
-`opencode.json` configures the `llama` provider (named `llama.cpp`) via `@ai-sdk/openai-compatible` with the models `Qwen3.8-gsq-rco` (session model) and `Qwen3.5` (magic-context historian), both with 96k context, 8k output, tool calling and reasoning. OpenCode's native auto-compaction is disabled (`compaction: { auto: false }`) because the magic-context plugin manages compaction instead, and the plugin is enabled via the `plugins` field. It also allows all external-directory access without prompts (`permissions`: `external_directory` → `allow`) and enables the todo tool (`experimental.todo: true`).
+`opencode.json` configures two local providers, both pointing at `http://host.docker.internal:11434/v1`:
 
-To use different models, load them into llama-server first and edit the provider block in `opencode.json`, then rebuild.
+- `llama` (named `llama.cpp`, via `@ai-sdk/openai-compatible`) with the models `Qwen4` (default session model) and `Qwen3.8`.
+- `strata` (via `@opencode/ai/providers/openai-compatible`) with the model `qwen4-35b-a3b-gsq-rco-iq3_xxs` (reasoning-effort variants). Its API key is read from the environment as `{env:STRATA_API_KEY}` — never stored in the file — and forwarded into the container by `oc` from the workspace's gitignored `.env` (or an exported `STRATA_API_KEY` in your shell).
+
+Provider policies allow only `llama` and `strata` (all other providers are denied), update checks are disabled (`update: "disable"`), sharing is off (`share: "disabled"`), and native compaction is on with a 60k buffer (`compaction: { auto: true, buffer: 60548 }`). All external-directory access is allowed without prompts (`permissions`: `external_directory` → `allow`) and the todo tool is enabled (`experimental.todo: true`).
+
+To use different models, load them into your server first and edit the provider block in `opencode.json`, then rebuild.
 
 `cli.json` holds the TUI/CLI settings (theme, keybinds, Mini transcript options, ...). Here it only sets `mini.splash: "hide"` so the entry/exit splash banners are not written to scrollback; all other TUI settings keep their defaults.
 
@@ -99,7 +105,7 @@ The server uses Basic auth: the username is always `opencode`, and the password 
 - **Username**: `opencode`
 - **Password**: the printed password
 
-The same URL serves the full web UI in a browser. The `llama` provider points at the host's llama-server, so sessions started from the phone work exactly like local `oc` sessions, including session state, memory, and git.
+The same URL serves the full web UI in a browser. The providers point at the host's LLM server, so sessions started from the phone work exactly like local `oc` sessions, including session state, memory, and git.
 
 Security notes:
 
@@ -135,10 +141,10 @@ docker run --rm --entrypoint sh oc-local -c "magic-context --help"
 
 The matching OpenCode plugin (`@cortexkit/opencode-magic-context`) is already enabled in the baked-in `opencode.json`. Its state lives in `.cortexkit` at the workspace root — where `oc` is called, or the PATH argument to `oc` — which `oc` mounts into the container's `~/.local/share/cortexkit` (and pre-creates on first run), so compacted history and project memory persist across container runs.
 
-The historian (the model that summarizes compacted history and maintains project memory) runs on the cheaper `Qwen3.5` model instead of the session model. It is configured in `.cortexkit/magic-context.jsonc`:
+The baked-in config tunes the plugin's behaviour: execute threshold (80%), history budget (20%), self-update check off (`auto_update: false`), and dreamer doc injection (`dreamer.inject_docs: true`). To run the historian (the model that summarizes compacted history and maintains project memory) on a specific model, set it in `.cortexkit/magic-context.jsonc`:
 
 ```jsonc
-{ "historian": { "opencode": { "model": "llama/Qwen3.5" } } }
+{ "historian": { "opencode": { "model": "llama/Qwen3.8" } } }
 ```
 
 `oc` mounts the host's `/workspace` over the image's, so that file is picked up as the project-level config wherever the repo lives; a copy is also baked into the image at `/home/user/.config/cortexkit/magic-context.jsonc` (user level), so the setting applies in every project even when `/workspace` is not mounted — project-level config merges on top of it. The plugin reloads the config live, so no rebuild is needed to change the historian model in a running container.

@@ -1,6 +1,6 @@
 
 #!/usr/bin/env bash
-# oc - run containerised opencode against your local llama.cpp server
+# oc - run containerised opencode against your local LLM server (llama.cpp, strata)
 #
 # Usage:
 #   oc [PATH] [OPENCODE ARGS...]
@@ -17,7 +17,9 @@
 #
 # Environment:
 #   OC_IMAGE           image name (default: oc-local)
-#   OC_LLM_URL         llama-server base url (default: http://host.docker.internal:11434)
+#   OC_LLM_URL         LLM server base url - llama.cpp, strata, or any
+#                      OpenAI-compatible server (default:
+#                      http://host.docker.internal:11434)
 #                      (OC_OLLAMA_URL is still accepted as a fallback)
 #   STRATA_API_KEY     API key for the strata provider; opencode.json reads it
 #                      as {env:STRATA_API_KEY} (never stored in the file).
@@ -114,13 +116,14 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   exit 1
 fi
 
+# health check: both llama.cpp and strata serve /health unauthenticated
 if ! docker run --rm --init \
     --add-host host.docker.internal:host-gateway \
     --entrypoint sh "$IMAGE" -c "wget -q -O /dev/null $LLM_URL/health" 2>/dev/null; then
   if [[ $SERVE == 1 ]]; then
-    echo "oc: warning: llama-server not reachable at $LLM_URL - the server will start without a working model" >&2
+    echo "oc: warning: LLM server not reachable at $LLM_URL - the server will start without a working model" >&2
   else
-    echo "oc: cannot reach llama-server at $LLM_URL (is it running?)" >&2
+    echo "oc: cannot reach the LLM server at $LLM_URL (is it running?)" >&2
     exit 1
   fi
 fi
@@ -128,7 +131,7 @@ fi
 # --- mount host opencode state so sessions/history survive across runs ------
 # NOTE: ~/.config/opencode is deliberately NOT mounted - its config points at
 # the host's localhost. The container uses the config baked into the image
-# (opencode.json), which targets host.docker.internal:11434 (llama-server).
+# (opencode.json), which targets host.docker.internal:11434 (the LLM server).
 # Mount it explicitly if you want your host global config inside instead.
 # Set OC_NO_STATE=1 to skip state mounts entirely.
 MOUNTS=()
