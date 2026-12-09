@@ -25,6 +25,9 @@
 #                      as {env:STRATA_API_KEY} (never stored in the file).
 #                      Passed into the container when set on the host; an
 #                      unset key becomes an empty string.
+#   OC_ENV_FILE        path of the .env file to forward into the container
+#                      (default: the opened workspace's .env, then the
+#                      user-level ~/.config/oc/.env)
 #   OC_CONTAINER_HOME  home dir inside the container (default: /home/user)
 #   OC_GIT_NAME        git author/committer name   (default: host git config user.name)
 #   OC_GIT_EMAIL       git author/committer email  (default: host git config user.email)
@@ -100,13 +103,21 @@ fi
 [[ -d "$WORKDIR" ]] || { echo "oc: workspace not found: $WORKDIR" >&2; exit 1; }
 WORKDIR="$(cd "$WORKDIR" && pwd)"
 
-# optional .env in the workspace: forwarded into the container at start via
-# docker --env-file. Secrets like STRATA_API_KEY live here (gitignored), never
-# in opencode.json and never baked into the image. An exported STRATA_API_KEY
-# in the shell takes precedence (docker applies -e after --env-file).
+# .env discovery, in order: $OC_ENV_FILE, the opened workspace ($WORKDIR/.env),
+# then the user-level ~/.config/oc/.env — so one key works from any directory
+# (symlink it, no copy needed). The file is forwarded into the container at
+# start via docker --env-file. Secrets like STRATA_API_KEY live here
+# (gitignored), never in opencode.json and never baked into the image. An
+# exported STRATA_API_KEY in the shell takes precedence (docker applies -e
+# after --env-file).
 ENV_FILE=""
-if [[ -f "$WORKDIR/.env" ]]; then
+if [[ -n "${OC_ENV_FILE:-}" ]]; then
+  [[ -f "$OC_ENV_FILE" ]] || { echo "oc: OC_ENV_FILE not found: $OC_ENV_FILE" >&2; exit 1; }
+  ENV_FILE="$OC_ENV_FILE"
+elif [[ -f "$WORKDIR/.env" ]]; then
   ENV_FILE="$WORKDIR/.env"
+elif [[ -f "$HOME/.config/oc/.env" ]]; then
+  ENV_FILE="$HOME/.config/oc/.env"
 fi
 
 # --- pre-checks --------------------------------------------------------------

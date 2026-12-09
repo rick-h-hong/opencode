@@ -74,6 +74,7 @@ Environment overrides:
 | `OC_SERVER_PORT`    | `4096`                                         | published port for `oc serve`   |
 | `OC_LAN_IP`         | `0.0.0.0`                                      | host interface the server port binds to |
 | `STRATA_API_KEY`    | _(from workspace `.env`)_                      | API key for the strata provider |
+| `OC_ENV_FILE`       | _(unset)_                                      | path of the `.env` to forward (default: workspace `.env`, then `~/.config/oc/.env`) |
 
 `OC_OLLAMA_URL` is still accepted as a fallback for `OC_LLM_URL`.
 
@@ -94,6 +95,12 @@ The `llama` provider needs no key. For `strata`, copy the example env file to `.
 
 ```sh
 cp .env.example .env   # then set STRATA_API_KEY in it
+```
+
+`.env` is read from the directory `oc` opens, so for use from *any* directory put the key where `oc` also looks at user level — `~/.config/oc/.env` (a symlink to the file above keeps one source of truth), or point `OC_ENV_FILE` at it:
+
+```sh
+mkdir -p ~/.config/oc && ln -s /workspace/.env ~/.config/oc/.env   # adjust the repo path
 ```
 
 Strata generates its API key on first start and keeps it in its data volume; if you run Strata via docker-compose, print the key with:
