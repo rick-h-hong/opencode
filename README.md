@@ -90,10 +90,10 @@ Provider policies allow only `llama` and `strata` (all other providers are denie
 
 To use different models, load them into your server first and edit the provider block in `opencode.json`, then rebuild. `oc models` lists the configured models; their keys must match the IDs your server actually serves — check via its `/v1/models` endpoint (e.g. `curl http://localhost:11434/v1/models -H "Authorization: Bearer $STRATA_API_KEY"`).
 
-The `llama` provider needs no key. For `strata`, put the key in a `.env` file at the workspace root — `oc` forwards it into the container at start (the file is gitignored and never baked into the image):
+The `llama` provider needs no key. For `strata`, copy the example env file to `.env` at the workspace root and fill in the key — `oc` forwards `.env` into the container at start (the file is gitignored and never baked into the image):
 
 ```sh
-echo "STRATA_API_KEY=<your key>" > .env
+cp .env.example .env   # then set STRATA_API_KEY in it
 ```
 
 Strata generates its API key on first start and keeps it in its data volume; if you run Strata via docker-compose, print the key with:
