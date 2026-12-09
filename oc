@@ -19,6 +19,10 @@
 #   OC_IMAGE           image name (default: oc-local)
 #   OC_LLM_URL         llama-server base url (default: http://host.docker.internal:11434)
 #                      (OC_OLLAMA_URL is still accepted as a fallback)
+#   STRATA_API_KEY     API key for the strata provider; opencode.json reads it
+#                      as {env:STRATA_API_KEY} (never stored in the file).
+#                      Passed into the container when set on the host; an
+#                      unset key becomes an empty string.
 #   OC_CONTAINER_HOME  home dir inside the container (default: /home/user)
 #   OC_GIT_NAME        git author/committer name   (default: host git config user.name)
 #   OC_GIT_EMAIL       git author/committer email  (default: host git config user.email)
@@ -93,6 +97,15 @@ fi
 
 [[ -d "$WORKDIR" ]] || { echo "oc: workspace not found: $WORKDIR" >&2; exit 1; }
 WORKDIR="$(cd "$WORKDIR" && pwd)"
+
+# optional .env in the workspace: forwarded into the container at start via
+# docker --env-file. Secrets like STRATA_API_KEY live here (gitignored), never
+# in opencode.json and never baked into the image. An exported STRATA_API_KEY
+# in the shell takes precedence (docker applies -e after --env-file).
+ENV_FILE=""
+if [[ -f "$WORKDIR/.env" ]]; then
+  ENV_FILE="$WORKDIR/.env"
+fi
 
 # --- pre-checks --------------------------------------------------------------
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -216,9 +229,13 @@ if [[ $SERVE == 1 ]]; then
   else
     RUN_ARGS+=(-e OPENCODE_PASSWORD="$PASSWORD")
   fi
-  RUN_ARGS+=(${GIT_NAME:+-e GIT_AUTHOR_NAME="$GIT_NAME" -e GIT_COMMITTER_NAME="$GIT_NAME"}
+  RUN_ARGS+=(${STRATA_API_KEY:+-e STRATA_API_KEY="$STRATA_API_KEY"}
+    ${GIT_NAME:+-e GIT_AUTHOR_NAME="$GIT_NAME" -e GIT_COMMITTER_NAME="$GIT_NAME"}
     ${GIT_EMAIL:+-e GIT_AUTHOR_EMAIL="$GIT_EMAIL" -e GIT_COMMITTER_EMAIL="$GIT_EMAIL"}
     ${GIT_SSH_CMD[@]+"${GIT_SSH_CMD[@]}"})
+  if [[ -n "$ENV_FILE" ]]; then
+    RUN_ARGS+=(--env-file "$ENV_FILE")
+  fi
   docker run "${RUN_ARGS[@]}" "$IMAGE" "${CMD[@]}" >/dev/null
 
   echo "oc: server running as container 'oc-server' (detached, restart unless-stopped)"
@@ -255,8 +272,10 @@ docker run -i $TTY_FLAG --rm --init \
   -v "$WORKDIR:/workspace" \
   ${MOUNTS[@]+"${MOUNTS[@]}"} \
   --mount type=bind,src=/etc/passwd,dst=/etc/passwd,ro \
+  ${ENV_FILE:+--env-file "$ENV_FILE"} \
   -e HOME="$CONTAINER_HOME" \
   -e LLM_URL="$LLM_URL" \
+  ${STRATA_API_KEY:+-e STRATA_API_KEY="$STRATA_API_KEY"} \
   ${GIT_NAME:+-e GIT_AUTHOR_NAME="$GIT_NAME" -e GIT_COMMITTER_NAME="$GIT_NAME"} \
   ${GIT_EMAIL:+-e GIT_AUTHOR_EMAIL="$GIT_EMAIL" -e GIT_COMMITTER_EMAIL="$GIT_EMAIL"} \
   ${GIT_SSH_CMD[@]+"${GIT_SSH_CMD[@]}"} \

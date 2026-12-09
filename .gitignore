@@ -54,3 +54,7 @@ Thumbs.db
 
 # server password for oc serve (do not commit)
 .oc-server-password
+
+# local env file with secrets (STRATA_API_KEY etc.), forwarded into the oc
+# container at start via docker --env-file (do not commit, never bake into image)
+.env
