@@ -21,10 +21,11 @@
 #                      OpenAI-compatible server (default:
 #                      http://host.docker.internal:11434)
 #                      (OC_OLLAMA_URL is still accepted as a fallback)
-#   STRATA_API_KEY     API key for the strata provider; opencode.json reads it
-#                      as {env:STRATA_API_KEY} (never stored in the file).
-#                      Passed into the container when set on the host; an
-#                      unset key becomes an empty string.
+#   STRATA_API_KEY     API key for the strata provider. The repo's
+#                      opencode.json keeps the {env:STRATA_API_KEY} placeholder
+#                      (never committed); make build bakes the real key into the
+#                      image when .env is present. Passed into the container
+#                      when set here too; an unset key becomes an empty string.
 #   OC_ENV_FILE        path of the .env file to forward into the container
 #                      (default: the opened workspace's .env, then the
 #                      user-level ~/.config/oc/.env)

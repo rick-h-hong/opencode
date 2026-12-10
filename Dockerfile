@@ -63,6 +63,17 @@ COPY cli.json /home/user/.config/opencode/cli.json
 # magic-context.jsonc, if present, merges on top).
 COPY .cortexkit/magic-context.jsonc /home/user/.config/cortexkit/magic-context.jsonc
 
+# Bake STRATA_API_KEY (read from .env by the Makefile) into the copied config:
+# the repo keeps the {env:STRATA_API_KEY} placeholder so git stays clean, and
+# with an empty build-arg the placeholder remains — oc then supplies the key at
+# runtime (.env / OC_ENV_FILE / ~/.config/oc/.env). A baked key is readable by
+# anyone with the image: do not share or push it. Re-run make build to rotate.
+ARG STRATA_API_KEY=""
+RUN if [ -n "$STRATA_API_KEY" ]; then \
+      sed -i "s|{env:STRATA_API_KEY}|${STRATA_API_KEY}|" \
+        /home/user/.config/opencode/opencode.json; \
+    fi
+
 RUN chown -R "${USER_ID}:${GROUP_ID}" /workspace /home/user "$ANDROID_HOME" \
   && chmod 755 /home/user \
   && chmod 700 /home/user/.ssh

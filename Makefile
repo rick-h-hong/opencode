@@ -7,10 +7,14 @@
 
 IMAGE ?= oc-local
 
+# STRATA_API_KEY from .env (if present) — baked into the image's opencode.json
+# at build time (the repo keeps the {env:STRATA_API_KEY} placeholder).
+STRATA_API_KEY := $(shell [ -f .env ] && sed -n 's/^STRATA_API_KEY=//p' .env | head -n 1)
+
 .PHONY: build run clean
 
 build:
-	docker build --build-arg USER_ID=$(shell id -u) --build-arg GROUP_ID=$(shell id -g) -t $(IMAGE) .
+	docker build --build-arg USER_ID=$(shell id -u) --build-arg GROUP_ID=$(shell id -g) --build-arg "STRATA_API_KEY=$(STRATA_API_KEY)" -t $(IMAGE) .
 
 run:
 	docker run --rm --entrypoint sh $(IMAGE) -c \

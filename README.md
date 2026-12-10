@@ -23,6 +23,8 @@ or simply `make build` (override the image name with `make build IMAGE=...`; `ma
 
 Rebuild when switching the user that runs the image (or after `Dockerfile`/`opencode.json`/`cli.json`/`.cortexkit/magic-context.jsonc` changes).
 
+If a `.env` with `STRATA_API_KEY` is present in the repo, `make build` bakes it into the image's `opencode.json` (the repo file keeps the `{env:STRATA_API_KEY}` placeholder — `.env` is gitignored and never committed). A baked key is readable by anyone with the image, so don't share or push it; re-run `make build` after changing the key. Plain `docker build` (no build-arg) leaves the placeholder, and `oc` supplies the key at runtime as before.
+
 The image is offline-friendly: opencode's update check and models.dev fetch are disabled (`OPENCODE_DISABLE_AUTOUPDATE=1` / `OPENCODE_DISABLE_MODELS_FETCH=1`), the magic-context plugin is vendored into the image, and its self-update is off — so container start needs no internet.
 
 The image is based on `ghcr.io/anomalyco/opencode:2.2.6` and adds:
@@ -91,13 +93,13 @@ Provider policies allow only `llama` and `strata` (all other providers are denie
 
 To use different models, load them into your server first and edit the provider block in `opencode.json`, then rebuild. `oc models` lists the configured models; their keys must match the IDs your server actually serves — check via its `/v1/models` endpoint (e.g. `curl http://localhost:11434/v1/models -H "Authorization: Bearer $STRATA_API_KEY"`).
 
-The `llama` provider needs no key. For `strata`, copy the example env file to `.env` at the workspace root and fill in the key — `oc` forwards `.env` into the container at start (the file is gitignored and never baked into the image):
+The `llama` provider needs no key. For `strata`, copy the example env file to `.env` and fill in the key (gitignored, never committed):
 
 ```sh
 cp .env.example .env   # then set STRATA_API_KEY in it
 ```
 
-`.env` is read from the directory `oc` opens, so for use from *any* directory put the key where `oc` also looks at user level — `~/.config/oc/.env` (a symlink to the file above keeps one source of truth), or point `OC_ENV_FILE` at it:
+`make build` bakes this key into the image's `opencode.json` when `.env` is present in the repo (see Build). For images built without it, `oc` supplies the key at runtime instead, forwarding a `.env` into the container — looked up at `$OC_ENV_FILE`, the directory `oc` opens, then `~/.config/oc/.env`. For use from *any* directory, put the key where `oc` looks at user level — a symlink keeps one source of truth:
 
 ```sh
 mkdir -p ~/.config/oc && ln -s /workspace/.env ~/.config/oc/.env   # adjust the repo path
