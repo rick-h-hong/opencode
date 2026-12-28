@@ -36,7 +36,7 @@
             { "id": "high",   "settings": { "reasoningEffort": "high" },  "body": { "reasoning_budget_tokens": 8192 } },
             { "id": "none",   "body": { "reasoning_effort": "none" } }
           ],
-          "limit": { "context": 131072, "input": 126976, "output": 16384 }
+          "limit": { "context": 262144, "input": 245760, "output": 16384 }
         }
       }
     }
