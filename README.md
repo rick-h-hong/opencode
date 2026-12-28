@@ -27,14 +27,14 @@ If a `.env` with `STRATA_API_KEY` is present in the repo, `make build` bakes it 
 
 The image is offline-friendly: opencode's update check and models.dev fetch are disabled (`OPENCODE_DISABLE_AUTOUPDATE=1` / `OPENCODE_DISABLE_MODELS_FETCH=1`), the magic-context plugin is vendored into the image, and its self-update is off — so container start needs no internet.
 
-The image is based on `ghcr.io/anomalyco/opencode:2.2.6` and adds:
+The image is based on `ghcr.io/anomalyco/opencode:2.6.7` (all tool versions are pinned as `ARG`s in the top block of the `Dockerfile`) and adds:
 
 - `git`, `nodejs`, `npm`, `go`, `bash`, `openssh-client`, `python3`, `openjdk17`, `unzip`, `curl`, `make`, `chromium`
 - Android SDK 34 in `$ANDROID_HOME` (`/opt/android-sdk`): `platforms;android-34`, `build-tools;34.0.0`, `platform-tools`, with `sdkmanager`, `adb`, etc. on `PATH`
 - Gradle 9.8.1 in `/opt/gradle-9.8.1`, on `PATH`, running on the image's `openjdk17`
 - `chromium`, headless-capable (e.g. `chromium --headless=new --no-sandbox --dump-dom https://example.com`)
 - Home dir `/home/user` (owned by the build user's uid/gid — the container runs as your host user)
-- Global install of `@cortexkit/magic-context@0.49.50`
+- Global install of `@cortexkit/magic-context@0.49.181`
 - `opencode.json` baked in at `/home/user/.config/opencode/opencode.json`, pointing at `http://host.docker.internal:11434/v1`, with the magic-context plugin vendored into the image and loaded from its local path (no npm install at start)
 - `cli.json` baked in at `/home/user/.config/opencode/cli.json` (TUI/CLI settings, schema `https://opencode.ai/v2/cli.json`), disabling the Mini TUI splash banners (`mini.splash: "hide"`)
 - magic-context config baked in at `/home/user/.config/cortexkit/magic-context.jsonc` (self-update off, dreamer doc injection; see [magic-context](#magic-context))
