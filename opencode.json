@@ -1,10 +1,7 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "llama/Qwen4",
-  "compaction": {
-    "auto": true,
-    "buffer": 60548
-  },
+  "model": "strata/qwen4-35b-a3b-gsq-rco-iq3_xxs",
+  "compaction": { "auto": true, "buffer": 60548 },
   "share": "disabled",
   "update": "disable",
   "providers": {
@@ -13,7 +10,10 @@
       "name": "Strata (local)",
       "settings": {
         "baseURL": "http://host.docker.internal:11434/v1",
-        "apiKey": "{env:STRATA_API_KEY}"
+      "apiKey": "{env:STRATA_API_KEY}",
+        "timeout": false,
+        "headerTimeout": false,
+        "chunkTimeout": false
       },
       "models": {
         "qwen4-35b-a3b-gsq-rco-iq3_xxs": {
@@ -21,7 +21,7 @@
           "type": "chat",
           "capabilities": {
             "tools": true,
-            "input": ["text"],
+            "input": ["text", "image"],
             "output": ["text"],
             "reasoning": {
               "supported": true,
@@ -29,88 +29,20 @@
               "toggle": true
             }
           },
-          "compatibility": {
-            "reasoningField": "reasoning_content"
-          },
+          "compatibility": { "reasoningField": "reasoning_content" },
           "variants": [
-            {
-              "id": "low",
-              "settings": { "reasoningEffort": "low" },
-              "body": { "reasoning_budget_tokens": 2048 }
-            },
-            {
-              "id": "none",
-              "body": { "reasoning_effort": "none" }
-            },
-            {
-              "id": "budget",
-              "body": { "reasoning_budget_tokens": 4096 }
-            }
+            { "id": "low",    "settings": { "reasoningEffort": "low" }, "body": { "reasoning_budget_tokens": 2048 } },
+            { "id": "medium", "settings": { "reasoningEffort": "medium" }, "body": { "reasoning_budget_tokens": 4096 } },
+            { "id": "high",   "settings": { "reasoningEffort": "high" },  "body": { "reasoning_budget_tokens": 8192 } },
+            { "id": "none",   "body": { "reasoning_effort": "none" } }
           ],
-          "limit": {
-            "context": 131072,
-            "input": 126976,
-            "output": 16384
-          }
-        }
-      }
-    },
-    "llama": {
-      "package": "aisdk:@ai-sdk/openai-compatible",
-      "name": "llama.cpp",
-      "settings": {
-        "baseURL": "http://host.docker.internal:11434/v1",
-        "timeout": false,
-        "headerTimeout": false,
-        "chunkTimeout": false
-      },
-      "models": {
-        "Qwen4": {
-          "name": "Qwen4",
-          "type": "chat",
-          "capabilities": {
-            "tools": true,
-            "input": ["text"],
-            "output": ["text"],
-            "reasoning": {
-              "supported": true,
-              "effort": ["low", "medium", "high"],
-              "toggle": true
-            }
-          },
-          "compatibility": {
-            "reasoningField": "reasoning_content"
-          },
-          "limit": {
-            "context": 131072,
-            "input": 126976,
-            "output": 16384
-          }
-        },
-        "Qwen3.8": {
-          "name": "Qwen3.8",
-          "type": "chat",
-          "capabilities": {
-            "tools": true,
-            "input": ["text"],
-            "output": ["text"],
-            "reasoning": { "supported": true }
-          },
-          "compatibility": {
-            "reasoningField": "reasoning_content"
-          },
-          "limit": {
-            "context": 98304,
-            "input": 90112,
-            "output": 8192
-          }
+          "limit": { "context": 131072, "input": 126976, "output": 16384 }
         }
       }
     }
   },
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
-    { "action": "provider.use", "resource": "llama", "effect": "allow" },
     { "action": "provider.use", "resource": "strata", "effect": "allow" }
   ],
   "permissions": [
@@ -119,7 +51,5 @@
   "plugins": [
     "/opt/opencode-plugins/node_modules/@cortexkit/opencode-magic-context"
   ],
-  "experimental": {
-    "todo": true
-  }
+  "experimental": { "todo": true }
 }
